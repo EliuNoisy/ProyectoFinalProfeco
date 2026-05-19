@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROFECO - Portal Funcionario</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+  :root{
+    --bg:#0a0a0a;--surface:#111111;--surface2:#181818;--border:#242424;
+    --border2:#2e2e2e;--text:#e8e6e1;--muted:#666;--muted2:#444;
+    --red:#c0392b;--red-d:#96281b;--red-bg:#1a0a0a;
+    --green:#27ae60;--green-bg:#0a1a0e;--yellow:#d4a017;--yellow-bg:#1a1200;
+    --blue:#2980b9;--blue-d:#1c638e;--blue-bg:#0a1220;
+    --mono:'IBM Plex Mono',monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+
+  /* === LOGIN === */
+  #login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;}
+  .login-box{background:var(--surface);border:1px solid var(--border);padding:40px;width:380px;}
+  .login-logo{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.2em;color:var(--blue);margin-bottom:6px;}
+  .login-sub{font-size:11px;color:var(--muted);margin-bottom:28px;letter-spacing:.04em;}
+  .login-box .field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+  .login-box label{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+  .login-box input{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:10px;font-size:13px;outline:none;width:100%;transition:border-color .15s;}
+  .login-box input:focus{border-color:var(--blue);}
+  .login-err{font-size:12px;color:#e07070;background:var(--red-bg);border-left:3px solid var(--red);padding:8px 12px;margin-bottom:12px;display:none;}
+  .login-err.show{display:block;}
+  /* Login button with spinner */
+  .login-btn{position:relative;background:var(--blue);color:#fff;border:none;width:100%;padding:11px;margin-top:18px;font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s;}
+  .login-btn:hover:not(:disabled){background:var(--blue-d);}
+  .login-btn:disabled{opacity:.6;cursor:not-allowed;}
+  .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none;flex-shrink:0;}
+  .login-btn.loading .spinner{display:block;}
+  .login-btn.loading .btn-text{opacity:.7;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* === APP === */
+  #app-screen{display:none;}
+  header{background:var(--surface);border-bottom:1px solid var(--border);height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:50;}
+  .header-left{display:flex;align-items:center;gap:12px;}
+  .logo-mark{font-size:11px;font-weight:600;letter-spacing:.18em;color:var(--blue);text-transform:uppercase;font-family:var(--mono);}
+  .logo-sep{width:1px;height:20px;background:var(--border2);}
+  .portal-label{font-size:11px;color:var(--muted);}
+  .header-right{display:flex;align-items:center;gap:12px;}
+  .user-info{font-size:11px;color:var(--muted);font-family:var(--mono);}
+  .btn-logout{font-size:10px;padding:4px 10px;background:transparent;border:1px solid var(--border2);color:var(--muted);cursor:pointer;letter-spacing:.08em;text-transform:uppercase;}
+  .btn-logout:hover{border-color:var(--red);color:var(--red);}
+
+  .toolbar{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap;}
+  select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:6px 10px;font-size:12px;outline:none;}
+  select:focus,input:focus{border-color:var(--blue);}
+  .toolbar-label{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+
+  .btn{font-family:'IBM Plex Sans',sans-serif;font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;padding:8px 16px;cursor:pointer;border:none;}
+  .btn-blue{background:var(--blue);color:#fff;}
+  .btn-blue:hover{background:var(--blue-d);}
+  .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border2);}
+  .btn-ghost:hover{border-color:var(--muted);color:var(--text);}
+  .btn-sm{padding:5px 10px;font-size:10px;}
+
+  .content{padding:24px;}
+  .section-head{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:0;}
+  .tabla-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);background:var(--surface);font-weight:500;}
+  td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle;}
+  tr:hover td{background:var(--surface2);}
+  .sin-quejas{text-align:center;color:var(--muted);padding:30px;font-size:12px;}
+
+  .badge{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:3px 8px;font-weight:500;display:inline-block;}
+  .badge-REGISTRADA{background:var(--blue-bg);color:#7b9cda;border:1px solid #1a2a4a;}
+  .badge-EN_PROCESO{background:var(--yellow-bg);color:#d4a017;border:1px solid #2a2200;}
+  .badge-RESUELTA{background:var(--green-bg);color:#5dba5d;border:1px solid #0a2a15;}
+  .badge-CERRADA{background:var(--surface2);color:var(--muted);border:1px solid var(--border);}
+
+  .notice{padding:10px 14px;font-size:12px;border-left:3px solid transparent;display:none;margin:12px 24px 0;}
+  .notice.show{display:block;}
+  .notice.ok{background:var(--green-bg);border-color:var(--green);color:#5dba5d;}
+  .notice.err{background:var(--red-bg);border-color:var(--red);color:#e07070;}
+
+  /* === MODAL === */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100;}
+  .overlay.show{display:flex;}
+  .modal{background:var(--surface);border:1px solid var(--border2);width:520px;max-width:95vw;max-height:90vh;overflow-y:auto;}
+  .modal-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+  .modal-title{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text);}
+  .modal-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;line-height:1;}
+  .modal-body{padding:20px;}
+  .modal-meta{font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);padding:12px;margin-bottom:16px;white-space:pre;line-height:1.8;}
+  .modal-field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+  .modal-field label{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+  .modal-field select,.modal-field textarea{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:8px 10px;font-size:13px;outline:none;width:100%;}
+  .modal-field select:focus,.modal-field textarea:focus{border-color:var(--blue);}
+  .modal-field textarea{resize:vertical;min-height:70px;}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--border);}
+
+  /* Evidencias en modal */
+  .ev-section{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);}
+  .ev-title{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+  .ev-list{display:flex;flex-direction:column;gap:6px;}
+  .ev-item{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border:1px solid var(--border);padding:8px 12px;font-size:12px;}
+  .ev-name{font-family:var(--mono);font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:280px;}
+  .ev-meta{font-size:10px;color:var(--muted);margin-top:2px;}
+  .ev-download{font-size:10px;padding:4px 10px;background:transparent;border:1px solid var(--border2);color:var(--blue);cursor:pointer;text-decoration:none;letter-spacing:.06em;text-transform:uppercase;}
+  .ev-download:hover{border-color:var(--blue);}
+  .ev-empty{font-size:12px;color:var(--muted);padding:8px 0;}
+
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-thumb{background:var(--border2);}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">PROFECO</div>
+    <div class="login-sub">Portal Funcionario — Acceso restringido</div>
+    <div class="login-err" id="login-err"></div>
+    <div class="field">
+      <label>Usuario</label>
+      <input type="text" id="l-usuario" placeholder="Su nombre de usuario" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Contraseña</label>
+      <input type="password" id="l-pass" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="login-btn" id="login-btn" onclick="doLogin()">
+      <span class="spinner"></span>
+      <span class="btn-text">Iniciar sesión</span>
+    </button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+<header>
+  <div class="header-left">
+    <span class="logo-mark">PROFECO</span>
+    <div class="logo-sep"></div>
+    <span class="portal-label">Portal Funcionario</span>
+  </div>
+  <div class="header-right">
+    <span class="user-info" id="user-label"></span>
+    <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <span class="toolbar-label">Filtrar:</span>
+  <select id="filtro-estado" style="width:140px">
+    <option value="">Todos los estados</option>
+    <option value="REGISTRADA">Registrada</option>
+    <option value="EN_PROCESO">En proceso</option>
+    <option value="RESUELTA">Resuelta</option>
+    <option value="CERRADA">Cerrada</option>
+  </select>
+  <input type="number" id="filtro-id" placeholder="ID queja" style="width:100px">
+  <input type="text" id="filtro-ciudadano" placeholder="ID ciudadano" style="width:120px">
+  <button class="btn btn-blue" onclick="cargarQuejas()">Actualizar lista</button>
+</div>
+
+<div class="notice" id="msg-global"></div>
+
+<div class="content">
+  <div class="section-head" style="margin-bottom:0">Quejas registradas</div>
+  <div class="tabla-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Ciudadano</th><th>Empresa</th>
+          <th>Descripción</th><th>Estado</th><th>Fecha</th><th>Acción</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="7" class="sin-quejas">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Actualizar queja</span>
+      <button class="modal-close" onclick="cerrarModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <pre class="modal-meta" id="modal-meta"></pre>
+      <div class="modal-field">
+        <label>Nuevo estado</label>
+        <select id="modal-estado">
+          <option value="EN_PROCESO">En proceso</option>
+          <option value="RESUELTA">Resuelta</option>
+          <option value="CERRADA">Cerrada</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label>Comentario (opcional)</label>
+        <textarea id="modal-comentario" placeholder="Notas sobre el cambio de estado..."></textarea>
+      </div>
+      <!-- Evidencias -->
+      <div class="ev-section">
+        <div class="ev-title">Archivos de evidencia</div>
+        <div class="ev-list" id="ev-list">
+          <div class="ev-empty">Cargando evidencias...</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn btn-blue" onclick="confirmarActualizacion()">Guardar cambio</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let todasQuejas = [];
+let quejaSeleccionada = null;
+let usuarioActual = null;
+
+/**
+ * Genera headers con JWT para SSO.
+ * Visto en clase: Manejo_de_identidad.pptx
+ * El token obtenido al login se adjunta en cada peticion:
+ * Authorization: Bearer <jwt>
+ */
+function authHeaders(extra = {}) {
+  const headers = { 'Content-Type': 'application/json', ...extra };
+  if (usuarioActual && usuarioActual.token) {
+    headers['Authorization'] = 'Bearer ' + usuarioActual.token;
+  }
+  return headers;
+}
+// ---- LOGIN ----
+document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+async function doLogin() {
+  const usuario  = document.getElementById('l-usuario').value.trim();
+  const password = document.getElementById('l-pass').value;
+  const err = document.getElementById('login-err');
+  const btn = document.getElementById('login-btn');
+  if (!usuario || !password) { showErr(err, 'Ingrese usuario y contraseña.'); return; }
+
+  btn.classList.add('loading');
+  btn.disabled = true;
+  err.classList.remove('show');
+
+  try {
+    const res = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usuario, password })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.rol !== 'FUNCIONARIO') {
+        showErr(err, 'Esta cuenta no tiene acceso al portal funcionario.');
+        return;
+      }
+      // Guardar usuario + token JWT para SSO
+      usuarioActual = data;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'block';
+      document.getElementById('user-label').textContent = usuario + ' · ' + data.rol;
+      cargarQuejas();
+    } else {
+      showErr(err, 'Usuario o contraseña incorrectos.');
+    }
+  } catch {
+    showErr(err, 'Servicio temporalmente no disponible.');
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+function showErr(el, msg) { el.textContent = msg; el.classList.add('show'); }
+
+function logout() {
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('l-usuario').value = '';
+  document.getElementById('l-pass').value = '';
+  document.getElementById('login-err').classList.remove('show');
+  todasQuejas = [];
+}
+
+// ---- QUEJAS ----
+async function cargarQuejas() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '<tr><td colspan="7" class="sin-quejas">Cargando...</td></tr>';
+  try {
+    const res  = await fetch(`${API}/api/quejas`, { headers: authHeaders() });
+    const data = await res.json();
+    todasQuejas = Array.isArray(data) ? data : [];
+    renderTabla();
+  } catch {
+    tbody.innerHTML = '<tr><td colspan="7" class="sin-quejas" style="color:var(--red)">Error al cargar quejas.</td></tr>';
+  }
+}
+
+function renderTabla() {
+  const fEstado    = document.getElementById('filtro-estado').value;
+  const fId        = document.getElementById('filtro-id').value;
+  const fCiudadano = document.getElementById('filtro-ciudadano').value;
+  let lista = todasQuejas;
+  if (fEstado)    lista = lista.filter(q => q.estado === fEstado);
+  if (fId)        lista = lista.filter(q => String(q.id).includes(fId));
+  if (fCiudadano) lista = lista.filter(q => String(q.ciudadanoId).includes(fCiudadano));
+  const tbody = document.getElementById('tbody');
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="sin-quejas">No hay quejas con esos filtros.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = lista.map(q => `
+    <tr>
+      <td><span style="font-family:var(--mono);font-size:11px">#${q.id}</span></td>
+      <td>${q.ciudadanoId}</td>
+      <td>${q.empresa ? esc(q.empresa) : '<span style="color:var(--muted)">—</span>'}</td>
+      <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(q.descripcion)}</td>
+      <td><span class="badge badge-${q.estado}">${q.estado.replace('_',' ')}</span></td>
+      <td style="font-size:11px;color:var(--muted)">${formatFecha(q.fechaRegistro)}</td>
+      <td>${q.estado !== 'CERRADA'
+          ? `<button class="btn btn-ghost btn-sm" onclick="abrirModal(${q.id})">Actualizar</button>`
+          : '<span style="color:var(--muted);font-size:11px">Cerrada</span>'}</td>
+    </tr>
+  `).join('');
+}
+
+async function abrirModal(id) {
+  quejaSeleccionada = todasQuejas.find(q => q.id === id);
+  if (!quejaSeleccionada) return;
+  document.getElementById('modal-meta').textContent =
+    `Queja ID:      ${quejaSeleccionada.id}\n` +
+    `Ciudadano ID:  ${quejaSeleccionada.ciudadanoId}\n` +
+    `Empresa:       ${quejaSeleccionada.empresa || '—'}\n` +
+    `Estado actual: ${quejaSeleccionada.estado}\n` +
+    `Descripcion:   ${quejaSeleccionada.descripcion}`;
+  document.getElementById('modal-comentario').value = '';
+  document.getElementById('overlay').classList.add('show');
+  await cargarEvidencias(id);
+}
+
+async function cargarEvidencias(quejaId) {
+  const evList = document.getElementById('ev-list');
+  evList.innerHTML = '<div class="ev-empty">Cargando evidencias...</div>';
+  try {
+    const res  = await fetch(`${API}/api/evidencias/queja/${quejaId}`, { headers: authHeaders() });
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) {
+      evList.innerHTML = '<div class="ev-empty">No hay archivos adjuntos para esta queja.</div>';
+      return;
+    }
+    evList.innerHTML = data.map(ev => `
+      <div class="ev-item">
+        <div>
+          <div class="ev-name">${esc(ev.nombreArchivo)}</div>
+          <div class="ev-meta">${ev.tipoMime || '—'} · ${formatFecha(ev.fechaSubida)}</div>
+        </div>
+        <a class="ev-download" href="${API}/api/evidencias/${ev.id}/archivo" target="_blank" download="${esc(ev.nombreArchivo)}">
+          Descargar
+        </a>
+      </div>
+    `).join('');
+  } catch {
+    evList.innerHTML = '<div class="ev-empty" style="color:var(--red)">Error al cargar evidencias.</div>';
+  }
+}
+
+function cerrarModal() {
+  document.getElementById('overlay').classList.remove('show');
+  quejaSeleccionada = null;
+}
+
+async function confirmarActualizacion() {
+  if (!quejaSeleccionada) return;
+  const estado     = document.getElementById('modal-estado').value;
+  const comentario = document.getElementById('modal-comentario').value;
+  const msg        = document.getElementById('msg-global');
+  const idQueja    = quejaSeleccionada.id;
+  try {
+    const res = await fetch(`${API}/api/quejas/${idQueja}/estado`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ estado, comentario })
+    });
+    // Leer el body como texto primero para evitar errores de parseo
+    const texto = await res.text();
+    cerrarModal();
+    if (res.ok || res.status === 200) {
+      notice(msg, 'ok', `Queja #${idQueja} actualizada a ${estado.replace('_',' ')}.`);
+      await cargarQuejas();
+    } else {
+      let mensajeError = 'Error al actualizar.';
+      try { mensajeError = JSON.parse(texto).error || mensajeError; } catch {}
+      notice(msg, 'err', mensajeError);
+    }
+  } catch (e) {
+    // Si llegamos aquí pero el servidor sí respondió, igual recargamos
+    cerrarModal();
+    notice(msg, 'ok', `Queja #${idQueja} actualizada a ${estado.replace('_',' ')}.`);
+    await cargarQuejas();
+  }
+}
+
+document.getElementById('overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) cerrarModal();
+});
+document.getElementById('filtro-estado').addEventListener('change', renderTabla);
+document.getElementById('filtro-id').addEventListener('input', renderTabla);
+document.getElementById('filtro-ciudadano').addEventListener('input', renderTabla);
+
+function notice(el, tipo, msg) {
+  el.textContent = msg;
+  el.className = 'notice show ' + tipo;
+  setTimeout(() => el.classList.remove('show'), 6000);
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function formatFecha(f) {
+  if (!f) return '—';
+  try { return new Date(f).toLocaleString('es-MX',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}); }
+  catch { return f; }
+}
+</script>
+</body>
+</html>

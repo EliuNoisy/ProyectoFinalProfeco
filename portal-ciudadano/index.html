@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROFECO - Portal Ciudadano</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+  :root {
+    --bg:#0a0a0a;--surface:#111111;--surface2:#181818;--border:#242424;
+    --border2:#2e2e2e;--text:#e8e6e1;--muted:#666;--muted2:#444;
+    --red:#c0392b;--red-d:#96281b;--red-bg:#1a0a0a;
+    --green:#27ae60;--green-bg:#0a1a0e;--yellow:#d4a017;--yellow-bg:#1a1200;
+    --blue:#2980b9;--blue-bg:#0a1220;--mono:'IBM Plex Mono',monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+
+  /* === LOGIN === */
+  #login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg);}
+  .login-box{background:var(--surface);border:1px solid var(--border);padding:40px;width:380px;}
+  .login-logo{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.2em;color:var(--red);margin-bottom:6px;}
+  .login-sub{font-size:11px;color:var(--muted);margin-bottom:28px;letter-spacing:.04em;}
+  .login-box .field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+  .login-box label{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+  .login-box input{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:10px;font-size:13px;outline:none;width:100%;transition:border-color .15s;}
+  .login-box input:focus{border-color:var(--red);}
+  .login-err{font-size:12px;color:#e07070;background:var(--red-bg);border-left:3px solid var(--red);padding:8px 12px;margin-bottom:12px;display:none;}
+  .login-err.show{display:block;}
+  /* Login button with spinner */
+  .login-btn{position:relative;background:var(--red);color:#fff;border:none;width:100%;padding:11px;margin-top:18px;font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s;}
+  .login-btn:hover:not(:disabled){background:var(--red-d);}
+  .login-btn:disabled{opacity:.6;cursor:not-allowed;}
+  .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none;flex-shrink:0;}
+  .login-btn.loading .spinner{display:block;}
+  .login-btn.loading .btn-text{opacity:.7;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* === TOGGLE LOGIN / REGISTRO === */
+  .auth-toggle{display:flex;margin-bottom:24px;border:1px solid var(--border2);overflow:hidden;}
+  .auth-toggle-btn{flex:1;padding:9px;font-size:10px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;background:transparent;border:none;color:var(--muted);font-family:'IBM Plex Sans',sans-serif;transition:background .15s,color .15s;}
+  .auth-toggle-btn.active{background:var(--red);color:#fff;}
+  .auth-toggle-btn:not(.active):hover{background:var(--surface2);color:var(--text);}
+  #reg-form{display:none;}
+  #reg-form.visible{display:block;}
+  #log-form{display:block;}
+  #log-form.hidden{display:none;}
+  .reg-ok{font-size:12px;color:#5dba5d;background:var(--green-bg);border-left:3px solid var(--green);padding:8px 12px;margin-bottom:12px;display:none;}
+  .reg-ok.show{display:block;}
+
+  /* === APP === */
+  #app-screen{display:none;}
+  header{background:var(--surface);border-bottom:1px solid var(--border);height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:50;}
+  .header-left{display:flex;align-items:center;gap:12px;}
+  .logo-mark{font-size:11px;font-weight:600;letter-spacing:.18em;color:var(--red);text-transform:uppercase;font-family:var(--mono);}
+  .logo-sep{width:1px;height:20px;background:var(--border2);}
+  .portal-label{font-size:11px;color:var(--muted);letter-spacing:.06em;}
+  .header-right{display:flex;align-items:center;gap:12px;}
+  .user-info{font-size:11px;color:var(--muted);font-family:var(--mono);}
+  .btn-logout{font-size:10px;padding:4px 10px;background:transparent;border:1px solid var(--border2);color:var(--muted);cursor:pointer;letter-spacing:.08em;text-transform:uppercase;}
+  .btn-logout:hover{border-color:var(--red);color:var(--red);}
+  /* SSE pill indicator - replaces old badge+console */
+  .sse-pill{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;padding:3px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);user-select:none;}
+  .sse-dot{width:6px;height:6px;border-radius:50%;background:var(--muted2);flex-shrink:0;transition:background .3s,box-shadow .3s;}
+  .sse-pill.on .sse-dot{background:var(--green);box-shadow:0 0 6px var(--green);}
+  .sse-pill.on{border-color:#1a3a25;color:#5dba5d;}
+  .sse-pill.off .sse-dot{background:var(--red);}
+  .sse-pill.off{border-color:#3a1a1a;color:#d46060;}
+
+  .layout{display:grid;grid-template-columns:280px 1fr;min-height:calc(100vh - 52px);}
+  aside{background:var(--surface);border-right:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:20px;}
+  .aside-label{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+  .aside-text{font-size:11px;color:var(--muted);line-height:1.7;}
+  .aside-text strong{color:var(--text);}
+
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+  .field input,.field textarea{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:8px 10px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;outline:none;width:100%;}
+  .field input:focus,.field textarea:focus{border-color:var(--red);}
+  .field textarea{resize:vertical;min-height:80px;}
+  .btn{font-family:'IBM Plex Sans',sans-serif;font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;padding:8px 16px;cursor:pointer;border:none;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;}
+  .btn-red{background:var(--red);color:#fff;}
+  .btn-red:hover{background:var(--red-d);}
+
+  main{display:flex;flex-direction:column;}
+  .tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;}
+  .tab{font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;padding:15px 18px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;background:none;border-top:none;border-left:none;border-right:none;}
+  .tab:hover{color:var(--text);}
+  .tab.active{color:var(--text);border-bottom-color:var(--red);}
+  .tab-content{display:none;padding:24px;}
+  .tab-content.active{display:block;}
+  .section-head{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:16px;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .form-grid .span2{grid-column:1/-1;}
+
+  /* === QUEJA CARD === */
+  .queja-card{background:var(--surface);border:1px solid var(--border);padding:14px 16px;margin-bottom:8px;}
+  .queja-card-top{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:start;}
+  .queja-num{font-family:var(--mono);font-size:11px;color:var(--muted);padding-top:2px;}
+  .queja-desc{font-size:13px;line-height:1.5;}
+  .queja-sub{font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;}
+  .queja-footer{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+  .btn-ev{font-size:10px;padding:4px 12px;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-family:'IBM Plex Sans',sans-serif;}
+  .btn-ev:hover{border-color:var(--muted);color:var(--text);}
+
+  .badge{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:3px 8px;font-weight:500;flex-shrink:0;display:inline-block;}
+  .badge-REGISTRADA{background:var(--blue-bg);color:#7b9cda;border:1px solid #1a2a4a;}
+  .badge-EN_PROCESO{background:var(--yellow-bg);color:#d4a017;border:1px solid #2a2200;}
+  .badge-RESUELTA{background:var(--green-bg);color:#5dba5d;border:1px solid #0a2a15;}
+  .badge-CERRADA{background:var(--surface2);color:var(--muted);border:1px solid var(--border);}
+
+  /* === EVIDENCE PANEL (inline per card) === */
+  .ev-panel{display:none;margin-top:10px;background:var(--surface2);border:1px solid var(--border);padding:12px;}
+  .ev-panel.open{display:block;}
+  .ev-panel-title{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;}
+  .file-input{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:7px 10px;font-size:12px;width:100%;}
+  .ev-actions{display:flex;gap:8px;margin-top:8px;}
+  .ev-notice{font-size:11px;margin-top:8px;display:none;padding:6px 10px;border-left:3px solid transparent;}
+  .ev-notice.show{display:block;}
+  .ev-notice.ok{background:var(--green-bg);border-color:var(--green);color:#5dba5d;}
+  .ev-notice.err{background:var(--red-bg);border-color:var(--red);color:#e07070;}
+
+  .notice{padding:10px 14px;font-size:12px;border-left:3px solid transparent;display:none;margin-top:10px;}
+  .notice.show{display:block;}
+  .notice.ok{background:var(--green-bg);border-color:var(--green);color:#5dba5d;}
+  .notice.err{background:var(--red-bg);border-color:var(--red);color:#e07070;}
+
+  /* Inline notification toast (SSE event) */
+  #sse-toast{position:fixed;bottom:20px;right:20px;background:var(--surface);border:1px solid #1a3a25;color:#5dba5d;font-size:12px;padding:10px 16px;display:none;z-index:200;max-width:320px;border-left:3px solid var(--green);}
+  #sse-toast.show{display:block;}
+
+  .empty{color:var(--muted);font-size:12px;padding:20px 0;text-align:center;}
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-thumb{background:var(--border2);}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">PROFECO</div>
+    <div class="login-sub">Portal Ciudadano — Sistema de Quejas</div>
+
+    <!-- Toggle Login / Registro -->
+    <div class="auth-toggle">
+      <button class="auth-toggle-btn active" id="tab-login-btn"  onclick="toggleAuth('login')">Iniciar sesión</button>
+      <button class="auth-toggle-btn"        id="tab-reg-btn"    onclick="toggleAuth('registro')">Crear cuenta</button>
+    </div>
+
+    <!-- FORMULARIO LOGIN -->
+    <div id="log-form">
+      <div class="login-err" id="login-err"></div>
+      <div class="field">
+        <label>Usuario</label>
+        <input type="text" id="l-usuario" placeholder="Su nombre de usuario" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Contraseña</label>
+        <input type="password" id="l-pass" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button class="login-btn" id="login-btn" onclick="doLogin()">
+        <span class="spinner" id="login-spinner"></span>
+        <span class="btn-text">Iniciar sesión</span>
+      </button>
+    </div>
+
+    <!-- FORMULARIO REGISTRO -->
+    <div id="reg-form">
+      <div class="login-err" id="reg-err"></div>
+      <div class="reg-ok"    id="reg-ok">Cuenta creada. Iniciando sesión…</div>
+      <div class="field">
+        <label>Nombre completo *</label>
+        <input type="text" id="r-nombre" placeholder="Ej. Juan Pérez López" autocomplete="name">
+      </div>
+      <div class="field">
+        <label>Correo electrónico *</label>
+        <input type="email" id="r-email" placeholder="correo@ejemplo.com" autocomplete="email">
+      </div>
+      <div class="field">
+        <label>Teléfono (opcional)</label>
+        <input type="tel" id="r-tel" placeholder="10 dígitos" autocomplete="tel">
+      </div>
+      <div class="field">
+        <label>Nombre de usuario *</label>
+        <input type="text" id="r-usuario" placeholder="Solo letras y números" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Contraseña *</label>
+        <input type="password" id="r-pass" placeholder="Mínimo 4 caracteres" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label>Confirmar contraseña *</label>
+        <input type="password" id="r-pass2" placeholder="Repita su contraseña" autocomplete="new-password">
+      </div>
+      <button class="login-btn" id="reg-btn" onclick="doRegistro()">
+        <span class="spinner" id="reg-spinner"></span>
+        <span class="btn-text">Crear cuenta</span>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+<header>
+  <div class="header-left">
+    <span class="logo-mark">PROFECO</span>
+    <div class="logo-sep"></div>
+    <span class="portal-label">Portal Ciudadano</span>
+  </div>
+  <div class="header-right">
+    <span class="user-info" id="user-label"></span>
+    <div class="sse-pill off" id="sse-pill">
+      <span class="sse-dot"></span>
+      <span id="sse-text">Desconectado</span>
+    </div>
+    <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div>
+      <div class="aside-label">Mis quejas</div>
+      <p class="aside-text">
+        Su historial de quejas se carga automáticamente al iniciar sesión y se actualiza en tiempo real cuando hay cambios de estado.
+      </p>
+    </div>
+    <div>
+      <div class="aside-label">Nueva queja</div>
+      <p class="aside-text">
+        Use la pestaña <strong>Nueva Queja</strong> para registrar una denuncia contra un proveedor de producto o servicio.
+      </p>
+    </div>
+    <div>
+      <div class="aside-label">Evidencias</div>
+      <p class="aside-text">
+        Para adjuntar un archivo a una queja, presione el botón <strong>Subir evidencia</strong> que aparece en cada tarjeta.
+      </p>
+    </div>
+    <div>
+      <div class="aside-label">Notificaciones SSE</div>
+      <p class="aside-text">
+        El indicador en la barra superior muestra el estado de su conexión en tiempo real. Las actualizaciones llegan automáticamente sin recargar la página.
+      </p>
+    </div>
+  </aside>
+
+  <main>
+    <div class="tabs">
+      <button class="tab active" onclick="setTab('quejas',this)">Mis Quejas</button>
+      <button class="tab" onclick="setTab('nueva',this)">Nueva Queja</button>
+    </div>
+    <div class="tab-content active" id="tab-quejas">
+      <div class="section-head">Historial de quejas</div>
+      <div id="lista-quejas"><div class="empty">Cargando...</div></div>
+    </div>
+    <div class="tab-content" id="tab-nueva">
+      <div class="section-head">Registrar nueva queja</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Empresa / Proveedor</label>
+          <input type="text" id="empresa" placeholder="Nombre de la empresa">
+        </div>
+        <div class="field" style="justify-content:flex-end">
+          <label>&nbsp;</label>
+          <button class="btn btn-red" onclick="registrarQueja()">Enviar queja</button>
+        </div>
+        <div class="field span2">
+          <label>Descripción del problema</label>
+          <textarea id="descripcion" placeholder="Describa con detalle el problema..."></textarea>
+        </div>
+      </div>
+      <div class="notice" id="reg-notice"></div>
+    </div>
+  </main>
+</div>
+</div>
+
+<!-- SSE toast notification -->
+<div id="sse-toast"></div>
+
+<script>
+const API = '';
+let eventoSource = null;
+let usuarioActual = null;
+
+/**
+ * Genera los headers de autenticacion JWT para todas las peticiones.
+ * Implementa el concepto SSO visto en clase (Manejo_de_identidad.pptx):
+ * el usuario se autentica UNA sola vez y el token obtenido se adjunta
+ * automaticamente a cada llamada posterior: Authorization: Bearer <jwt>
+ */
+function authHeaders(extra = {}) {
+  const headers = { 'Content-Type': 'application/json', ...extra };
+  if (usuarioActual && usuarioActual.token) {
+    headers['Authorization'] = 'Bearer ' + usuarioActual.token;
+  }
+  return headers;
+}
+
+// ---- TOGGLE LOGIN / REGISTRO ----
+function toggleAuth(modo) {
+  const isLogin = modo === 'login';
+  document.getElementById('log-form').classList.toggle('hidden', !isLogin);
+  document.getElementById('reg-form').classList.toggle('visible', !isLogin);
+  document.getElementById('tab-login-btn').classList.toggle('active', isLogin);
+  document.getElementById('tab-reg-btn').classList.toggle('active', !isLogin);
+  // Limpiar mensajes
+  ['login-err','reg-err','reg-ok'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.classList.remove('show');
+  });
+}
+
+// ---- REGISTRO ----
+document.addEventListener('DOMContentLoaded', () => {
+  const r2 = document.getElementById('r-pass2');
+  if(r2) r2.addEventListener('keydown', e => { if(e.key==='Enter') doRegistro(); });
+});
+
+async function doRegistro() {
+  const nombre   = document.getElementById('r-nombre').value.trim();
+  const email    = document.getElementById('r-email').value.trim();
+  const telefono = document.getElementById('r-tel').value.trim();
+  const usuario  = document.getElementById('r-usuario').value.trim();
+  const password = document.getElementById('r-pass').value;
+  const pass2    = document.getElementById('r-pass2').value;
+  const err = document.getElementById('reg-err');
+  const ok  = document.getElementById('reg-ok');
+  const btn = document.getElementById('reg-btn');
+
+  err.classList.remove('show');
+  ok.classList.remove('show');
+
+  if (!nombre || !email || !usuario || !password)
+    return showErr(err, 'Complete todos los campos obligatorios (*).');
+  if (password !== pass2)
+    return showErr(err, 'Las contraseñas no coinciden.');
+  if (password.length < 4)
+    return showErr(err, 'La contraseña debe tener al menos 4 caracteres.');
+  if (!/^[a-zA-Z0-9_]+$/.test(usuario))
+    return showErr(err, 'El usuario solo puede contener letras, números y guión bajo.');
+
+  btn.classList.add('loading'); btn.disabled = true;
+
+  try {
+    const res = await fetch(`${API}/api/auth/registro`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre, email, telefono: telefono || null, usuario, password })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      ok.classList.add('show');
+      // Login automatico: usar el token recibido directamente
+      setTimeout(() => {
+        usuarioActual = data;
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'block';
+        document.getElementById('user-label').textContent = usuario + ' · ID ' + data.ciudadanoId;
+        cargarQuejas();
+        conectarSSE();
+      }, 900);
+    } else {
+      showErr(err, data.error || 'Error al crear la cuenta.');
+    }
+  } catch {
+    showErr(err, 'Servicio temporalmente no disponible.');
+  } finally {
+    btn.classList.remove('loading'); btn.disabled = false;
+  }
+}
+
+// ---- LOGIN ----
+document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+async function doLogin() {
+  const usuario  = document.getElementById('l-usuario').value.trim();
+  const password = document.getElementById('l-pass').value;
+  const err = document.getElementById('login-err');
+  const btn = document.getElementById('login-btn');
+  if (!usuario || !password) { showErr(err, 'Ingrese usuario y contraseña.'); return; }
+
+  btn.classList.add('loading');
+  btn.disabled = true;
+  err.classList.remove('show');
+
+  try {
+    const res = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usuario, password })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.rol !== 'CIUDADANO') {
+        showErr(err, 'Esta cuenta no es de ciudadano. Use el portal funcionario.');
+        return;
+      }
+      usuarioActual = data;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'block';
+      document.getElementById('user-label').textContent = usuario + ' · ID ' + data.ciudadanoId;
+      // Auto-load quejas and connect SSE on login
+      cargarQuejas();
+      conectarSSE();
+    } else {
+      showErr(err, 'Usuario o contraseña incorrectos.');
+    }
+  } catch {
+    showErr(err, 'Servicio temporalmente no disponible.');
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+function showErr(el, msg) { el.textContent = msg; el.classList.add('show'); }
+
+function logout() {
+  if (eventoSource) { eventoSource.close(); eventoSource = null; }
+  usuarioActual = null;
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('l-usuario').value = '';
+  document.getElementById('l-pass').value = '';
+  document.getElementById('login-err').classList.remove('show');
+  setBadge(false);
+}
+
+// ---- TABS ----
+function setTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+// ---- SSE — automático, sin consola técnica ----
+function conectarSSE() {
+  if (!usuarioActual) return;
+  const cid = usuarioActual.ciudadanoId;
+  if (eventoSource) eventoSource.close();
+  eventoSource = new EventSource(`${API}/api/notificaciones/${cid}`);
+
+  eventoSource.onopen = () => setBadge(true);
+
+  eventoSource.addEventListener('conexion', () => setBadge(true));
+
+  eventoSource.addEventListener('cambio-estado', e => {
+    try {
+      const d = JSON.parse(e.data);
+      showToast(`Queja #${d.quejaId}: estado actualizado a "${d.nuevoEstado.replace('_',' ')}".`);
+      cargarQuejas();
+    } catch {}
+  });
+
+  eventoSource.onerror = () => {
+    setBadge(false);
+    // EventSource reconecta automáticamente — no se necesita intervención manual
+  };
+}
+
+function setBadge(on) {
+  const b = document.getElementById('sse-pill');
+  b.className = 'sse-pill ' + (on ? 'on' : 'off');
+  document.getElementById('sse-text').textContent = on ? 'Conectado' : 'Desconectado';
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('sse-toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 6000);
+}
+
+// ---- QUEJAS ----
+async function cargarQuejas() {
+  if (!usuarioActual) return;
+  const cid  = usuarioActual.ciudadanoId;
+  const cont = document.getElementById('lista-quejas');
+  cont.innerHTML = '<div class="empty">Cargando...</div>';
+  try {
+    const res  = await fetch(`${API}/api/quejas/ciudadano/${cid}`, { headers: authHeaders() });
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) {
+      cont.innerHTML = '<div class="empty">Aún no has registrado ninguna queja.</div>';
+      return;
+    }
+    cont.innerHTML = data.map(q => `
+      <div class="queja-card" id="card-${q.id}">
+        <div class="queja-card-top">
+          <div class="queja-num">#${q.id}</div>
+          <div>
+            <div class="queja-desc">${esc(q.descripcion)}</div>
+            <div class="queja-sub">
+              <span>${q.empresa ? esc(q.empresa) : '—'}</span>
+              <span>${formatFecha(q.fechaRegistro)}</span>
+            </div>
+          </div>
+          <span class="badge badge-${q.estado}">${q.estado.replace('_',' ')}</span>
+        </div>
+        <div class="queja-footer">
+          <button class="btn-ev" onclick="toggleEv(${q.id})">📎 Subir evidencia</button>
+        </div>
+        <div class="ev-panel" id="ev-panel-${q.id}">
+          <div class="ev-panel-title">Adjuntar archivo a queja #${q.id}</div>
+          <input type="file" class="file-input" id="file-${q.id}">
+          <div class="ev-actions">
+            <button class="btn-ev" onclick="subirEvidencia(${q.id})">Subir archivo</button>
+            <button class="btn-ev" onclick="toggleEv(${q.id})" style="color:var(--muted)">Cancelar</button>
+          </div>
+          <div class="ev-notice" id="ev-note-${q.id}"></div>
+        </div>
+      </div>
+    `).join('');
+  } catch {
+    cont.innerHTML = '<div class="empty" style="color:var(--red)">Error al cargar quejas.</div>';
+  }
+}
+
+function toggleEv(quejaId) {
+  const panel = document.getElementById('ev-panel-' + quejaId);
+  if (panel) panel.classList.toggle('open');
+}
+
+async function subirEvidencia(quejaId) {
+  const input = document.getElementById('file-' + quejaId);
+  const note  = document.getElementById('ev-note-' + quejaId);
+  if (!input || !input.files[0]) { evNotice(note, 'err', 'Seleccione un archivo.'); return; }
+  const archivo = input.files[0];
+  try {
+    const res = await fetch(`${API}/api/evidencias/${quejaId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Nombre-Archivo': archivo.name,
+        'X-Tipo-Mime': archivo.type || 'application/octet-stream',
+        'Authorization': usuarioActual ? 'Bearer ' + usuarioActual.token : ''
+      },
+      body: archivo
+    });
+    if (res.ok) {
+      evNotice(note, 'ok', `"${archivo.name}" subido correctamente.`);
+      input.value = '';
+      setTimeout(() => document.getElementById('ev-panel-' + quejaId).classList.remove('open'), 2500);
+    } else {
+      const d = await res.json().catch(() => ({}));
+      evNotice(note, 'err', d.error || 'Error al subir el archivo.');
+    }
+  } catch {
+    evNotice(note, 'err', 'Servicio temporalmente no disponible.');
+  }
+}
+
+// ---- NUEVA QUEJA ----
+async function registrarQueja() {
+  if (!usuarioActual) return;
+  const desc = document.getElementById('descripcion').value.trim();
+  const emp  = document.getElementById('empresa').value.trim();
+  const note = document.getElementById('reg-notice');
+  if (!desc) { notice(note, 'err', 'La descripción es obligatoria.'); return; }
+  try {
+    const res = await fetch(`${API}/api/quejas`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ ciudadanoId: usuarioActual.ciudadanoId, descripcion: desc, empresa: emp })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      notice(note, 'ok', `Queja registrada con ID: ${data.id}`);
+      document.getElementById('descripcion').value = '';
+      document.getElementById('empresa').value = '';
+      cargarQuejas();
+      setTab('quejas', document.querySelectorAll('.tab')[0]);
+    } else {
+      notice(note, 'err', data.error || 'Error al registrar la queja.');
+    }
+  } catch {
+    notice(note, 'err', 'Servicio temporalmente no disponible.');
+  }
+}
+
+// ---- UTILS ----
+function notice(el, tipo, msg) {
+  el.textContent = msg; el.className = 'notice show ' + tipo;
+  setTimeout(() => el.classList.remove('show'), 5000);
+}
+function evNotice(el, tipo, msg) {
+  el.textContent = msg; el.className = 'ev-notice show ' + tipo;
+  setTimeout(() => el.classList.remove('show'), 5000);
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function formatFecha(f) {
+  if (!f) return '—';
+  try { return new Date(f).toLocaleString('es-MX',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}); }
+  catch { return f; }
+}
+</script>
+</body>
+</html>

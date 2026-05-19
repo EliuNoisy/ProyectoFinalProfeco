@@ -1,0 +1,155 @@
+version: "3.9"
+
+services:
+
+  postgres:
+    image: postgres:15
+    container_name: profeco-postgres
+    environment:
+      POSTGRES_DB: profeco_db
+      POSTGRES_USER: profeco_user
+      POSTGRES_PASSWORD: profeco_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U profeco_user -d profeco_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - profeco-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: profeco-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: profeco
+      RABBITMQ_DEFAULT_PASS: profeco_pass
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - profeco-net
+
+  ms-auth:
+    build:
+      context: ./ms-auth
+      dockerfile: Dockerfile
+    container_name: profeco-ms-auth
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/profeco_db
+      QUARKUS_DATASOURCE_USERNAME: profeco_user
+      QUARKUS_DATASOURCE_PASSWORD: profeco_pass
+      # Clave secreta compartida para firmar/verificar JWT (SSO)
+      JWT_SECRET: "profeco-sistemas-distribuidos-clave-secreta-2024-itson"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - profeco-net
+
+  ms-quejas:
+    build:
+      context: ./ms-quejas
+      dockerfile: Dockerfile
+    container_name: profeco-ms-quejas
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/profeco_db
+      QUARKUS_DATASOURCE_USERNAME: profeco_user
+      QUARKUS_DATASOURCE_PASSWORD: profeco_pass
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: profeco
+      RABBITMQ_PASS: profeco_pass
+      JWT_SECRET: "profeco-sistemas-distribuidos-clave-secreta-2024-itson"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - profeco-net
+
+  ms-notificaciones:
+    build:
+      context: ./ms-notificaciones
+      dockerfile: Dockerfile
+    container_name: profeco-ms-notificaciones
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: profeco
+      RABBITMQ_PASS: profeco_pass
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - profeco-net
+
+  ms-evidencias:
+    build:
+      context: ./ms-evidencias
+      dockerfile: Dockerfile
+    container_name: profeco-ms-evidencias
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/profeco_db
+      QUARKUS_DATASOURCE_USERNAME: profeco_user
+      QUARKUS_DATASOURCE_PASSWORD: profeco_pass
+      PROFECO_EVIDENCIAS_DIRECTORIO: /app/evidencias
+      JWT_SECRET: "profeco-sistemas-distribuidos-clave-secreta-2024-itson"
+    volumes:
+      - evidencias_data:/app/evidencias
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - profeco-net
+
+  portal-ciudadano:
+    build:
+      context: ./portal-ciudadano
+      dockerfile: Dockerfile
+    container_name: profeco-portal-ciudadano
+    networks:
+      - profeco-net
+
+  portal-funcionario:
+    build:
+      context: ./portal-funcionario
+      dockerfile: Dockerfile
+    container_name: profeco-portal-funcionario
+    networks:
+      - profeco-net
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: profeco-nginx
+    ports:
+      - "80:80"
+    depends_on:
+      - ms-auth
+      - ms-quejas
+      - ms-notificaciones
+      - ms-evidencias
+      - portal-ciudadano
+      - portal-funcionario
+    networks:
+      - profeco-net
+
+volumes:
+  postgres_data:
+  evidencias_data:
+
+networks:
+  profeco-net:
+    driver: bridge
